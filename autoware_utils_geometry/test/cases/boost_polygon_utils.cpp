@@ -44,6 +44,15 @@ geometry_msgs::msg::Pose create_pose(const double x, const double y, const doubl
 
   return p;
 }
+
+void expect_same_polygon(const Polygon2d & actual, const Polygon2d & expected, const double epsilon)
+{
+  ASSERT_EQ(actual.outer().size(), expected.outer().size());
+  for (size_t i = 0; i < actual.outer().size(); ++i) {
+    EXPECT_NEAR(actual.outer().at(i).x(), expected.outer().at(i).x(), epsilon);
+    EXPECT_NEAR(actual.outer().at(i).y(), expected.outer().at(i).y(), epsilon);
+  }
+}
 }  // namespace
 
 TEST(boost_geometry, boost_is_clockwise)
@@ -203,6 +212,44 @@ TEST(boost_geometry, boost_to_polygon2d)
     EXPECT_DOUBLE_EQ(poly.outer().at(3).y(), 1.0);
     EXPECT_DOUBLE_EQ(poly.outer().at(4).x(), 1.0);
     EXPECT_DOUBLE_EQ(poly.outer().at(4).y(), 0.29289323091506958);
+  }
+}
+
+TEST(boost_geometry, boost_to_polygon2d_eigen)
+{
+  constexpr double epsilon = 1e-6;
+  using autoware_utils_geometry::to_polygon2d;
+  using autoware_utils_geometry::to_polygon2d_eigen;
+
+  {
+    const auto pose = create_pose(1.0, 1.0, M_PI_4);
+    autoware_perception_msgs::msg::Shape shape;
+    shape.type = autoware_perception_msgs::msg::Shape::BOUNDING_BOX;
+    shape.dimensions.x = 1.0;
+    shape.dimensions.y = 1.0;
+
+    expect_same_polygon(to_polygon2d_eigen(pose, shape), to_polygon2d(pose, shape), epsilon);
+  }
+
+  {
+    const auto pose = create_pose(1.0, 1.0, M_PI_4);
+    autoware_perception_msgs::msg::Shape shape;
+    shape.type = autoware_perception_msgs::msg::Shape::CYLINDER;
+    shape.dimensions.x = 1.0;
+
+    expect_same_polygon(to_polygon2d_eigen(pose, shape), to_polygon2d(pose, shape), epsilon);
+  }
+
+  {
+    const auto pose = create_pose(1.0, 1.0, M_PI_4);
+    autoware_perception_msgs::msg::Shape shape;
+    shape.type = autoware_perception_msgs::msg::Shape::POLYGON;
+    shape.footprint.points.push_back(create_point32(-0.5, -0.5));
+    shape.footprint.points.push_back(create_point32(-0.5, 0.5));
+    shape.footprint.points.push_back(create_point32(0.5, 0.5));
+    shape.footprint.points.push_back(create_point32(0.5, -0.5));
+
+    expect_same_polygon(to_polygon2d_eigen(pose, shape), to_polygon2d(pose, shape), epsilon);
   }
 }
 

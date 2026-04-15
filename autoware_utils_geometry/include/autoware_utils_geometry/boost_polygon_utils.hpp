@@ -37,7 +37,7 @@ geometry_msgs::msg::Polygon rotate_polygon(
 Polygon2d rotate_polygon(const Polygon2d & polygon, const double angle);
 Polygon2d to_polygon2d(
   const geometry_msgs::msg::Pose & pose, const autoware_perception_msgs::msg::Shape & shape);
-Polygon2d to_polygon2d(
+Polygon2d to_polygon2d_eigen(
   const geometry_msgs::msg::Pose & pose, const autoware_perception_msgs::msg::Shape & shape);
 Polygon2d to_polygon2d(const autoware_perception_msgs::msg::DetectedObject & object);
 Polygon2d to_polygon2d(const autoware_perception_msgs::msg::TrackedObject & object);

@@ -16,6 +16,7 @@
 
 #include "autoware_utils_geometry/geometry.hpp"
 
+#include <Eigen/Geometry>
 #include <tf2/utils.hpp>
 
 #include <boost/geometry/geometry.hpp>
@@ -177,6 +178,58 @@ Polygon2d to_polygon2d(
   }
 
   return is_clockwise(polygon) ? polygon : inverse_clockwise(polygon);
+}
+
+Polygon2d to_polygon2d_eigen(
+  const geometry_msgs::msg::Pose & pose, const autoware_perception_msgs::msg::Shape & shape)
+{
+  Polygon2d polygon;
+
+  Eigen::Isometry2d transform = Eigen::Isometry2d::Identity();
+  transform.linear() = Eigen::Rotation2Dd(tf2::getYaw(pose.orientation)).toRotationMatrix();
+  transform.translation() = Eigen::Vector2d{pose.position.x, pose.position.y};
+
+  auto append_transformed_point =
+    [&](const Eigen::Isometry2d & transform, const double x, const double y) {
+      const Eigen::Vector2d transformed = transform * Eigen::Vector2d{x, y};
+      append_point_to_polygon(polygon, Point2d{transformed.x(), transformed.y()});
+    };
+
+  if (shape.type == autoware_perception_msgs::msg::Shape::BOUNDING_BOX) {
+    const double half_x = shape.dimensions.x / 2.0;
+    const double half_y = shape.dimensions.y / 2.0;
+
+    polygon.outer().reserve(5);
+    append_transformed_point(transform, half_x, half_y);
+    append_transformed_point(transform, half_x, -half_y);
+    append_transformed_point(transform, -half_x, -half_y);
+    append_transformed_point(transform, -half_x, half_y);
+    append_point_to_polygon(polygon, polygon.outer().front());
+  } else if (shape.type == autoware_perception_msgs::msg::Shape::CYLINDER) {
+    const double radius = shape.dimensions.x / 2.0;
+    constexpr int circle_discrete_num = 6;
+
+    polygon.outer().reserve(circle_discrete_num + 1);
+    for (int i = 0; i < circle_discrete_num; ++i) {
+      const double theta =
+        (static_cast<double>(i) / static_cast<double>(circle_discrete_num)) * 2.0 * M_PI +
+        M_PI / static_cast<double>(circle_discrete_num);
+      append_transformed_point(transform, std::cos(theta) * radius, std::sin(theta) * radius);
+    }
+    append_point_to_polygon(polygon, polygon.outer().front());
+  } else if (shape.type == autoware_perception_msgs::msg::Shape::POLYGON) {
+    polygon.outer().reserve(shape.footprint.points.size() + 1);
+    for (const auto & point : shape.footprint.points) {
+      append_transformed_point(transform, point.x, point.y);
+    }
+    if (!polygon.outer().empty()) {
+      append_point_to_polygon(polygon, polygon.outer().front());
+    }
+  } else {
+    throw std::logic_error("The shape type is not supported in autoware_utils.");
+  }
+
+  return polygon;
 }
 
 autoware_utils_geometry::Polygon2d to_polygon2d(
